@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>땅땅사기 - AI 토지 사기 예방 서비스</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #f5f5f3; --surface: #fff; --border: #e2e2de;
+  --text: #1a1a18; --muted: #6b6b67; --hint: #a0a09c;
+  --blue: #2563eb; --blue-light: #eff6ff; --blue-dark: #1d4ed8;
+  --green: #16a34a; --green-light: #f0fdf4; --green-mid: #bbf7d0;
+  --yellow: #ca8a04; --yellow-light: #fefce8; --yellow-mid: #fde68a;
+  --red: #dc2626; --red-light: #fef2f2; --red-mid: #fecaca;
+  --orange: #ea580c; --orange-light: #fff7ed;
+  --r: 12px; --rs: 8px;
+}
+body { font-family: 'Apple SD Gothic Neo','Noto Sans KR',sans-serif; background: var(--bg); color: var(--text); }
+
+/* 헤더 */
+header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; position: sticky; top: 0; z-index: 100; }
+.hd { max-width: 860px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 58px; }
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon { width: 34px; height: 34px; border-radius: 9px; background: var(--blue); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 15px; }
+.logo-txt { font-size: 17px; font-weight: 700; }
+.logo-sub { font-size: 11px; color: var(--muted); }
+.badge { font-size: 11px; padding: 3px 11px; background: var(--blue-light); color: var(--blue-dark); border-radius: 20px; font-weight: 500; }
+
+/* 히어로 */
+#hero { background: linear-gradient(135deg,#1e3a8a,#2563eb); color: #fff; padding: 52px 32px; text-align: center; }
+#hero h1 { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
+#hero p { font-size: 14px; opacity: 0.82; max-width: 520px; margin: 0 auto 28px; line-height: 1.8; }
+.stats { display: flex; gap: 36px; justify-content: center; flex-wrap: wrap; }
+.stat { text-align: center; }
+.stat b { display: block; font-size: 24px; font-weight: 700; }
+.stat span { font-size: 11px; opacity: 0.7; margin-top: 2px; display: block; }
+
+/* 메인 */
+main { max-width: 860px; margin: 0 auto; padding: 32px; }
+
+/* 검색 */
+#search-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 26px 28px; margin-bottom: 28px; }
+.sb-title { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.sb-sub { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+.sb-row { display: flex; gap: 10px; }
+#addr { flex: 1; font-size: 14px; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--rs); background: var(--bg); color: var(--text); font-family: inherit; }
+#addr:focus { outline: none; border-color: var(--blue); }
+#addr::placeholder { color: var(--hint); }
+#go { padding: 11px 24px; background: var(--blue); color: #fff; border: none; border-radius: var(--rs); font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; white-space: nowrap; }
+#go:hover { background: var(--blue-dark); }
+#go:disabled { background: var(--border); color: var(--hint); cursor: not-allowed; }
+.examples { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+.ex-label { font-size: 11px; color: var(--hint); }
+.ex { font-size: 12px; padding: 4px 11px; border: 1px solid var(--border); border-radius: 20px; background: none; color: var(--muted); cursor: pointer; font-family: inherit; }
+.ex:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-light); }
+
+/* 로딩 */
+#loading { display: none; text-align: center; padding: 48px 0; }
+.ld-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.ld-sub { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+.steps { display: flex; flex-direction: column; gap: 9px; max-width: 400px; margin: 0 auto; }
+.step { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--rs); font-size: 13px; color: var(--muted); }
+.step.on { border-color: var(--blue); color: var(--blue); background: var(--blue-light); }
+.step.ok { border-color: var(--green); color: var(--green); background: var(--green-light); }
+.snum { width: 20px; height: 20px; border-radius: 50%; background: var(--border); color: var(--hint); font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.step.on .snum { background: var(--blue); color: #fff; animation: pulse 1s infinite; }
+.step.ok .snum { background: var(--green); color: #fff; }
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+
+/* 결과 */
+#result { display: none; }
+
+/* 위험도 배너 */
+.risk-banner { border-radius: var(--r); padding: 26px 28px; margin-bottom: 24px; }
+.risk-banner.danger { background: var(--red-light); border: 2px solid var(--red-mid); }
+.risk-banner.caution { background: var(--yellow-light); border: 2px solid var(--yellow-mid); }
+.risk-banner.safe { background: var(--green-light); border: 2px solid var(--green-mid); }
+.rb-top { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.rb-icon { font-size: 36px; }
+.rb-label { font-size: 22px; font-weight: 700; }
+.danger .rb-label { color: var(--red); }
+.caution .rb-label { color: var(--yellow); }
+.safe .rb-label { color: var(--green); }
+.rb-desc { font-size: 14px; line-height: 1.8; }
+.danger .rb-desc { color: #7f1d1d; }
+.caution .rb-desc { color: #78350f; }
+.safe .rb-desc { color: #14532d; }
+.rb-addr { font-size: 12px; opacity: 0.6; margin-top: 8px; }
+.rb-tags { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.rbtag { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+.danger .rbtag { background: var(--red-mid); color: #7f1d1d; }
+.caution .rbtag { background: var(--yellow-mid); color: #78350f; }
+.safe .rbtag { background: var(--green-mid); color: #14532d; }
+
+/* 섹션 */
+.section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 24px 26px; margin-bottom: 16px; }
+.sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border); }
+.sec-icon { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.sec-title { font-size: 16px; font-weight: 600; }
+.sec-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* 기본 정보 그리드 */
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.info-row { display: contents; }
+.info-row > div { padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.info-row:last-child > div { border-bottom: none; }
+.info-key { color: var(--muted); padding-right: 16px; }
+.info-val { font-weight: 500; text-align: right; }
+.badge-red { display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 20px; background: var(--red-light); color: var(--red); margin-left: 6px; font-weight: 500; }
+.badge-yellow { display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 20px; background: var(--yellow-light); color: var(--yellow); margin-left: 6px; font-weight: 500; }
+.badge-green { display: inline-block; font-size: 10px; padding: 1px 7px; border-radius: 20px; background: var(--green-light); color: var(--green); margin-left: 6px; font-weight: 500; }
+
+/* 용어 설명 박스 */
+.term-box { background: var(--blue-light); border-radius: var(--rs); padding: 13px 16px; margin-top: 10px; font-size: 13px; color: var(--blue-dark); line-height: 1.7; }
+.term-box b { color: var(--blue); }
+
+/* 건축물 판정 */
+.build-intro { font-size: 14px; color: var(--muted); line-height: 1.7; margin-bottom: 16px; padding: 13px 16px; background: var(--bg); border-radius: var(--rs); }
+.build-legend { display: flex; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.leg { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.leg-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.build-list { display: flex; flex-direction: column; gap: 8px; }
+.build-item { display: flex; align-items: flex-start; gap: 12px; padding: 13px 16px; border-radius: var(--rs); border: 1px solid transparent; }
+.build-item.ok { background: var(--green-light); border-color: #86efac; }
+.build-item.cond { background: var(--yellow-light); border-color: var(--yellow-mid); }
+.build-item.no { background: var(--red-light); border-color: var(--red-mid); }
+.build-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; margin-top: 4px; }
+.ok .build-dot { background: var(--green); }
+.cond .build-dot { background: var(--yellow); }
+.no .build-dot { background: var(--red); }
+.build-name { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+.ok .build-name { color: var(--green); }
+.cond .build-name { color: var(--yellow); }
+.no .build-name { color: var(--red); }
+.build-easy { font-size: 13px; line-height: 1.6; }
+.ok .build-easy { color: #14532d; }
+.cond .build-easy { color: #78350f; }
+.no .build-easy { color: #7f1d1d; }
+.build-law { font-size: 11px; margin-top: 4px; opacity: 0.65; }
+
+/* 위험 체크 */
+.check-intro { font-size: 14px; color: var(--muted); line-height: 1.7; margin-bottom: 16px; padding: 13px 16px; background: var(--bg); border-radius: var(--rs); }
+.checks { display: flex; flex-direction: column; gap: 10px; }
+.check { padding: 14px 16px; border-radius: var(--rs); border: 1px solid transparent; }
+.check.fail { background: var(--red-light); border-color: var(--red-mid); }
+.check.warn { background: var(--yellow-light); border-color: var(--yellow-mid); }
+.check.pass { background: var(--green-light); border-color: #86efac; }
+.check-top { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.check-label { font-size: 13px; font-weight: 600; }
+.fail .check-label { color: var(--red); }
+.warn .check-label { color: var(--yellow); }
+.pass .check-label { color: var(--green); }
+.check-easy { font-size: 13px; line-height: 1.7; }
+.fail .check-easy { color: #7f1d1d; }
+.warn .check-easy { color: #78350f; }
+.pass .check-easy { color: #14532d; }
+.check-tip { font-size: 12px; margin-top: 6px; padding: 7px 10px; border-radius: 6px; background: rgba(0,0,0,0.05); line-height: 1.6; }
+
+/* 안전 시설 */
+.fac-list { display: flex; flex-direction: column; gap: 8px; }
+.fac { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1px solid var(--border); border-radius: var(--rs); }
+.fac-ico { font-size: 20px; flex-shrink: 0; }
+.fac-body { flex: 1; }
+.fac-name { font-size: 13px; font-weight: 600; }
+.fac-desc { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.fac-status { font-size: 12px; font-weight: 500; flex-shrink: 0; padding: 3px 10px; border-radius: 20px; }
+.fac-status.bad { background: var(--red-light); color: var(--red); }
+.fac-status.warn { background: var(--yellow-light); color: var(--yellow); }
+.fac-status.good { background: var(--green-light); color: var(--green); }
+
+/* 재해 이력 */
+.disaster-list { display: flex; flex-direction: column; gap: 0; }
+.disaster-item { display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.disaster-item:last-child { border-bottom: none; }
+.dis-line { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.dis-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.dis-tail { width: 2px; flex: 1; background: var(--border); margin-top: 4px; }
+.disaster-item:last-child .dis-tail { display: none; }
+.dis-date { font-size: 12px; color: var(--muted); min-width: 72px; flex-shrink: 0; padding-top: 1px; }
+.dis-body { flex: 1; }
+.dis-title { font-size: 13px; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+.dis-desc { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.sev { font-size: 10px; padding: 1px 7px; border-radius: 20px; font-weight: 500; }
+
+/* 위험 미터 */
+.meters { display: flex; flex-direction: column; gap: 14px; }
+.meter { }
+.meter-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+.meter-name { color: var(--muted); }
+.meter-bar { height: 10px; background: var(--border); border-radius: 5px; overflow: hidden; }
+.meter-fill { height: 100%; border-radius: 5px; transition: width 1.2s ease; }
+.meter-comment { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+
+/* 가격 분석 */
+.price-summary { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-bottom: 18px; }
+.price-card { background: var(--bg); border-radius: var(--rs); padding: 14px; text-align: center; }
+.price-val { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.price-label { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.price-bars { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.pb { }
+.pb-label { font-size: 12px; color: var(--muted); margin-bottom: 5px; display: flex; justify-content: space-between; }
+.pb-bg { height: 28px; background: var(--border); border-radius: var(--rs); overflow: hidden; }
+.pb-fill { height: 100%; border-radius: var(--rs); display: flex; align-items: center; padding: 0 10px; font-size: 12px; font-weight: 600; color: #fff; transition: width 1.2s ease; white-space: nowrap; }
+.price-verdict { padding: 13px 16px; border-radius: var(--rs); font-size: 13px; line-height: 1.7; }
+.price-verdict.bad { background: var(--red-light); color: #7f1d1d; border: 1px solid var(--red-mid); }
+.price-verdict.ok { background: var(--green-light); color: #14532d; border: 1px solid #86efac; }
+
+/* 범죄 통계 */
+.crime-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.crime-card { background: var(--bg); border-radius: var(--rs); padding: 13px 15px; }
+.crime-cat { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.crime-val { font-size: 14px; font-weight: 600; }
+
+/* AI 분석 */
+.ai-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--rs); padding: 18px; font-size: 14px; line-height: 2; color: var(--text); white-space: pre-wrap; }
+.ai-cursor { display: inline-block; width: 2px; height: 16px; background: var(--blue); animation: blink .8s infinite; vertical-align: text-bottom; }
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:0} }
+.ai-notice { display: flex; gap: 8px; margin-top: 12px; padding: 11px 14px; background: var(--blue-light); border-radius: var(--rs); font-size: 12px; color: var(--blue-dark); line-height: 1.6; }
+
+/* 경보 박스 */
+.alert-box { border-radius: var(--r); padding: 20px 24px; margin-top: 16px; }
+.alert-box.danger { background: var(--red-light); border: 2px solid var(--red-mid); }
+.alert-title { font-size: 16px; font-weight: 700; color: var(--red); margin-bottom: 8px; }
+.alert-desc { font-size: 13px; color: #7f1d1d; line-height: 1.8; }
+.alert-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.alert-btn { padding: 9px 18px; border-radius: var(--rs); font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; border: none; }
+.alert-btn.red { background: var(--red); color: #fff; }
+.alert-btn.outline { background: none; border: 1px solid var(--red-mid); color: var(--red); }
+
+/* 액션 */
+.actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+.btn { padding: 10px 18px; border-radius: var(--rs); font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: all .15s; }
+.btn:hover { background: var(--bg); }
+.btn.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+.btn.primary:hover { background: var(--blue-dark); }
+
+/* 면책 */
+.disclaimer { font-size: 12px; color: var(--hint); background: var(--bg); border: 1px solid var(--border); border-radius: var(--rs); padding: 11px 14px; margin-top: 14px; line-height: 1.7; }
+
+footer { background: var(--surface); border-top: 1px solid var(--border); padding: 18px 32px; margin-top: 48px; text-align: center; font-size: 12px; color: var(--muted); }
+
+@media (max-width: 640px) {
+  main { padding: 16px; }
+  #hero { padding: 36px 16px; } #hero h1 { font-size: 22px; }
+  .info-grid { grid-template-columns: 1fr; }
+  .price-summary { grid-template-columns: repeat(2,1fr); }
+  .crime-grid { grid-template-columns: 1fr; }
+  .sb-row { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hd">
+    <div class="logo">
+      <div class="logo-icon">땅</div>
+      <div><div class="logo-txt">땅땅사기</div><div class="logo-sub">AI 토지 사기 예방 서비스</div></div>
+    </div>
+    <div class="badge">🏛️ LX공사 AI 챔피언 해커톤</div>
+  </div>
+</header>
+
+<div id="hero">
+  <h1>🔍 토지 계약 전, AI가 먼저 확인해드립니다</h1>
+  <p>주소 하나만 입력하면 개발 가능 여부, 건축물 종류, 주변 안전시설, 재난 이력까지<br>누구나 이해할 수 있는 쉬운 말로 알려드립니다</p>
+  <div class="stats">
+    <div class="stat"><b>5,281억원</b><span>2024년 기획부동산 피해액</span></div>
+    <div class="stat"><b>2,209명</b><span>단일 사건 피해자 수</span></div>
+    <div class="stat"><b>42%</b><span>부동산 불법거래 중 기획부동산</span></div>
+  </div>
+</div>
+
+<main>
+  <div id="search-box">
+    <div class="sb-title">토지 주소 입력</div>
+    <div class="sb-sub">투자를 고려 중인 토지의 주소나 지번을 입력해주세요</div>
+    <div class="sb-row">
+      <input type="text" id="addr" placeholder="예) 경기도 화성시 봉담읍 상리 산 47-3번지">
+      <button id="go" onclick="run()">🔍 분석 시작</button>
+    </div>
+    <div class="examples">
+      <span class="ex-label">예시:</span>
+      <button class="ex" onclick="setAddr('경기도 화성시 봉담읍 상리 산 47-3번지')">📍 화성 임야 (위험)</button>
+      <button class="ex" onclick="setAddr('충청남도 세종시 연기면 보전리 산 12번지')">📍 세종 보전산지 (위험)</button>
+      <button class="ex" onclick="setAddr('경기도 용인시 처인구 남사면 봉명리 200번지')">📍 용인 전답 (주의)</button>
+      <button class="ex" onclick="setAddr('서울특별시 마포구 합정동 350번지')">📍 서울 마포구 (안전)</button>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="ld-title">AI가 토지 정보를 수집·분석 중입니다</div>
+    <div class="ld-sub">공공 API 5종 연동 및 AI 종합 분석까지 약 10~20초 소요됩니다</div>
+    <div class="steps">
+      <div class="step" id="s1"><div class="snum">1</div>행정안전부 주소 API → 법정동코드·좌표 추출</div>
+      <div class="step" id="s2"><div class="snum">2</div>국토교통부 토지이음 API → 용도지역·규제 수집</div>
+      <div class="step" id="s3"><div class="snum">3</div>토지임야대장 API → 지목·면적·공시지가 조회</div>
+      <div class="step" id="s4"><div class="snum">4</div>재난안전·범죄통계 API → 위험 환경 분석</div>
+      <div class="step" id="s5"><div class="snum">5</div>Claude AI → 종합 분석 및 쉬운 언어 변환</div>
+    </div>
+  </div>
+
+  <div id="result"></div>
+</main>
+
+<footer>
+  <strong>땅땅사기</strong> — LX 한국국토정보공사 AI 챔피언 해커톤 출품작 &nbsp;|&nbsp; 본 서비스는 참고용이며 법적 효력이 없습니다.
+</footer>
+
+<script>
+const DATA = {
+  '경기도 화성시 봉담읍 상리 산 47-3번지': {
+    risk:'danger',
+    addr:'경기도 화성시 봉담읍 상리 산 47-3번지',
+    info:[
+      {k:'지목',v:'임야 (산)',flag:'red',tip:'임야란 나무가 자라는 산지입니다. 집이나 건물을 짓기 위한 땅이 아닙니다.'},
+      {k:'면적',v:'1,240㎡ (약 375평)',flag:'',tip:''},
+      {k:'용도지역',v:'보전관리지역',flag:'yellow',tip:'보전관리지역은 자연환경 보호를 위해 개발을 엄격히 제한한 구역입니다.'},
+      {k:'건폐율',v:'20%',flag:'',tip:''},
+      {k:'용적률',v:'80%',flag:'',tip:''},
+      {k:'공시지가',v:'32,000원/㎡ (총 약 3,968만원)',flag:'',tip:''},
+      {k:'도로 접면',v:'없음 (맹지)',flag:'red',tip:'맹지란 도로와 연결되지 않은 땅입니다. 건축법상 도로에 접하지 않으면 건물을 지을 수 없습니다.'},
+      {k:'개발 제한',v:'개발행위허가제한구역',flag:'red',tip:''},
+      {k:'소유 구분',v:'사유지 (공유자 47명)',flag:'red',tip:'한 필지에 공유자가 47명이라는 것은 매우 비정상적입니다. 기획부동산 업체의 전형적인 지분 쪼개기 수법입니다.'},
+      {k:'경사도',v:'25° 이상 (급경사)',flag:'yellow',tip:''},
+      {k:'지반',v:'화강암 기반암',flag:'',tip:''},
+    ],
+    buildings:[
+      {type:'no', icon:'🏠', name:'단독주택', easy:'이 땅에는 집을 지을 수 없습니다. 도로와 연결되지 않은 맹지이기 때문에 건축법상 건축허가 자체가 나오지 않습니다.', law:'건축법 제44조 — 건축물의 대지는 2m 이상 도로에 접해야 함'},
+      {type:'no', icon:'🏢', name:'공동주택 (아파트·빌라)', easy:'공동주택도 불가합니다. 용도지역과 도로 조건 모두 충족하지 못합니다.', law:''},
+      {type:'no', icon:'🏪', name:'상가·근린생활시설', easy:'편의점, 카페 등 상업시설도 지을 수 없습니다. 도로가 없어 손님이 올 방법 자체가 없습니다.', law:''},
+      {type:'no', icon:'🏭', name:'창고·공장', easy:'창고나 공장도 불가합니다. 개발행위허가제한구역으로 지정되어 있어 어떤 시설도 들어설 수 없습니다.', law:''},
+      {type:'no', icon:'⛽', name:'태양광 발전 시설', easy:'태양광 설치도 불가합니다. 임야에 설치하려면 산지전용허가가 필요하지만 이 지역은 허가 자체가 내려지지 않습니다.', law:'산지관리법 제14조'},
+      {type:'no', icon:'🌱', name:'농막·컨테이너', easy:'임야는 농막도 설치할 수 없습니다. 농막은 농지(논·밭)에만 설치 가능합니다.', law:''},
+    ],
+    fraudChecks:[
+      {type:'fail', label:'❌ 맹지 — 도로 없는 땅', easy:'이 땅은 어떤 도로와도 연결되어 있지 않습니다. 우리나라 건축법은 건물을 짓기 위해 반드시 2m 이상 도로에 접해야 한다고 규정합니다. 도로가 없으면 소방차도 들어올 수 없고, 건축허가가 원천 불가합니다.', tip:'💬 "향후 도로가 생긴다"는 말은 믿지 마세요. 법적으로 확인되지 않은 약속은 아무런 효력이 없습니다.'},
+      {type:'fail', label:'❌ 개발행위허가제한구역', easy:'경기도가 공식적으로 이 지역의 개발을 제한했습니다. 지금 당장은 물론 당분간도 어떤 건축·형질변경도 불가능합니다.', tip:'💬 "개발 예정지"라는 말과 완전히 반대되는 상황입니다.'},
+      {type:'fail', label:'❌ 공유자 47명 — 지분 쪼개기 의심', easy:'정상적인 토지 거래에서 한 필지의 공유자가 47명이 되는 경우는 거의 없습니다. 기획부동산 업체가 가치 없는 임야를 수십 명에게 쪼개 팔아 이익을 챙기는 전형적인 수법입니다. 지분을 사더라도 혼자서 아무것도 할 수 없습니다.', tip:'💬 공유자가 10명 이상이면 반드시 의심하세요.'},
+      {type:'fail', label:'❌ 공시지가 대비 4.2배 폭리', easy:'국가가 공식 인정한 이 땅의 가격(공시지가)은 32,000원/㎡인데, 판매자는 134,000원/㎡에 팔고 있습니다. 4배 이상 비싸게 파는 것입니다. 기획부동산의 전형적인 폭리 패턴으로, 심한 경우 53배까지 폭리를 취한 사례도 있습니다.', tip:'💬 3배 이상 비싸게 제시한다면 기획부동산을 강하게 의심하세요.'},
+      {type:'fail', label:'❌ 산지전용허가 필요 (허가 불가 수준)', easy:'임야에 어떤 건물이나 시설을 설치하려면 반드시 "산지전용허가"를 받아야 합니다. 그런데 이 땅은 개발제한구역으로 지정되어 있어 허가 자체를 받을 수 없습니다.', tip:''},
+    ],
+    safety:{
+      facs:[
+        {ico:'💡', name:'가로등', desc:'주변 가로등 없음. 야간에 접근 자체가 불가능한 환경입니다.', status:'없음', sc:'bad'},
+        {ico:'🚗', name:'접근 도로', desc:'법적 도로 없음. 차량 진입 불가. 맹지로 인해 접근 수단이 없습니다.', status:'없음(맹지)', sc:'bad'},
+        {ico:'📹', name:'방범 CCTV', desc:'반경 500m 내 CCTV 1개소. 산지로 사실상 무감시 지역입니다.', status:'1개소', sc:'warn'},
+        {ico:'🚒', name:'소방서까지 거리', desc:'화성소방서까지 약 8.3km. 도로가 없어 화재 시 접근 자체가 어렵습니다.', status:'8.3km', sc:'warn'},
+        {ico:'🏥', name:'응급의료기관', desc:'화성시 의료원까지 약 11.2km입니다.', status:'11.2km', sc:'warn'},
+        {ico:'👮', name:'경찰서', desc:'봉담파출소까지 약 9.1km입니다.', status:'9.1km', sc:'warn'},
+      ],
+      crime:{강력범죄:'낮음 (100명당 0.8건)',재산범죄:'낮음 (100명당 2.1건)',교통사고:'보통 (연 12건/km²)',야간치안:'매우 취약 (가로등·도로 없음)'},
+      disasters:[
+        {date:'2022.08', title:'집중호우 토사 유출', desc:'인근 산지에서 토사 약 30㎥ 유출. 아래 농경지 피해 발생.', color:'#ca8a04', sev:'중', sevColor:'#fef08a', sevTextColor:'#78350f'},
+        {date:'2020.09', title:'산사태 주의보 발령', desc:'태풍 하이선 영향으로 인근 산지 산사태 주의보 발령.', color:'#ea580c', sev:'중', sevColor:'#fed7aa', sevTextColor:'#9a3412'},
+        {date:'2019.07', title:'낙뢰 산불 위험 지역 지정', desc:'낙뢰로 인한 산불 위험지역으로 지정. 여름철 접근 주의.', color:'#ca8a04', sev:'경', sevColor:'#fef08a', sevTextColor:'#78350f'},
+      ],
+      riskScores:[
+        {name:'침수 위험', val:25, label:'낮음', color:'#16a34a', comment:'이 지역은 침수 위험이 낮습니다. 산지이기 때문에 물이 빠져나가는 구조입니다.'},
+        {name:'산사태 위험', val:78, label:'3등급 (높음)', color:'#dc2626', comment:'경사도 25° 이상의 급경사지입니다. 집중호우 시 산사태 위험이 매우 높습니다.'},
+        {name:'급경사지 붕괴 위험', val:82, label:'위험', color:'#dc2626', comment:'화강암 기반으로 집중강우 시 표토 유실과 붕괴 가능성이 있습니다.'},
+        {name:'산불 위험', val:55, label:'보통', color:'#ca8a04', comment:'건조한 계절에 낙뢰나 실화에 의한 산불 위험이 있습니다.'},
+      ]
+    },
+    price:{공시지가:32000, 주변시세:45000, 제시가격:134000, 적정가격:50000},
+    meters:[
+      {name:'개발 가능성', val:5, color:'#dc2626', comment:'맹지·개발제한·임야 삼중 규제로 사실상 개발이 불가능한 토지입니다.'},
+      {name:'투자 위험도', val:95, color:'#dc2626', comment:'기획부동산 사기의 전형적 패턴이 5개 항목 모두 해당됩니다.'},
+      {name:'기획부동산 의심', val:92, color:'#dc2626', comment:'공유자 수, 폭리 정도, 맹지 여부 등 의심 지표가 매우 높습니다.'},
+      {name:'법적 분쟁 위험', val:80, color:'#ca8a04', comment:'공유자 다수로 인해 향후 매도 자체가 어렵고 분쟁 가능성이 높습니다.'},
+      {name:'재해 위험도', val:72, color:'#ca8a04', comment:'산사태 위험 3등급 지역으로 급경사지 붕괴 위험이 있습니다.'},
+    ]
+  },
+  '충청남도 세종시 연기면 보전리 산 12번지': {
+    risk:'danger',
+    addr:'충청남도 세종시 연기면 보전리 산 12번지',
+    info:[
+      {k:'지목',v:'임야 (보전산지)',flag:'red',tip:'보전산지는 환경 보호를 위해 법으로 개발을 금지한 산지입니다.'},
+      {k:'면적',v:'3,820㎡ (약 1,155평)',flag:'',tip:''},
+      {k:'용도지역',v:'자연환경보전지역',flag:'red',tip:'자연환경보전지역은 건폐율·용적률이 0%입니다. 어떤 건물도 지을 수 없습니다.'},
+      {k:'건폐율',v:'0% (건축 절대 불가)',flag:'red',tip:'건폐율 0%는 이 땅에는 단 1㎡도 건물을 지을 수 없다는 뜻입니다.'},
+      {k:'용적률',v:'0% (건축 절대 불가)',flag:'red',tip:''},
+      {k:'공시지가',v:'8,500원/㎡ (총 약 3,247만원)',flag:'',tip:''},
+      {k:'도로 접면',v:'없음 (맹지)',flag:'red',tip:''},
+      {k:'개발 제한',v:'보전산지 · 군사시설보호구역',flag:'red',tip:'군사시설보호구역은 국방부 허가 없이는 일체의 개발이 불가합니다.'},
+      {k:'소유 구분',v:'사유지 (공유자 83명)',flag:'red',tip:'83명이 한 필지를 공유하고 있습니다. 2025년 세종시 기획부동산 사건 수사 중인 필지입니다.'},
+    ],
+    buildings:[
+      {type:'no', icon:'🏠', name:'단독주택', easy:'건폐율 0%이므로 어떠한 주거 건물도 지을 수 없습니다.', law:''},
+      {type:'no', icon:'🏢', name:'공동주택', easy:'자연환경보전지역에서 공동주택은 완전 금지입니다.', law:''},
+      {type:'no', icon:'🏪', name:'상가·근린생활시설', easy:'상업시설도 전혀 불가합니다.', law:''},
+      {type:'no', icon:'⛽', name:'태양광 발전 시설', easy:'군사시설보호구역으로 어떤 시설물도 설치 불가합니다.', law:''},
+      {type:'no', icon:'🌱', name:'농막·컨테이너', easy:'임야·군사보호구역 이중 제한으로 불가합니다.', law:''},
+      {type:'no', icon:'🛖', name:'기타 모든 건축물', easy:'건폐율·용적률 0%로 이 땅에는 어떤 인공 구조물도 설치할 수 없습니다.', law:'국토계획법 제76조'},
+    ],
+    fraudChecks:[
+      {type:'fail', label:'❌ 건폐율·용적률 0% — 완전 개발 불가', easy:'건폐율과 용적률이 모두 0%라는 것은 이 땅 위에는 단 한 평도 건물을 세울 수 없다는 법적 선언입니다. "나중에 규제가 풀릴 것"이라는 말은 근거 없는 거짓말입니다.', tip:''},
+      {type:'fail', label:'❌ 공유자 83명 — 현재 경찰 수사 중', easy:'이 필지는 2025년 세종시 기획부동산 사건으로 경찰이 수사 중인 필지입니다. 공시지가 8,500원/㎡인 땅을 53배인 450,000원/㎡에 팔아 피해자 42명, 피해액 22억 원이 발생했습니다.', tip:'💬 이미 계약했다면 즉시 경찰(☎182)에 신고하세요.'},
+      {type:'fail', label:'❌ 군사시설보호구역 — 국방부 허가 필요', easy:'이 지역은 군사시설보호구역으로 국방부의 허가 없이는 나무 한 그루도 베거나 흙 한 삽도 팔 수 없습니다. 현실적으로 민간에게 허가가 내려진 사례가 없습니다.', tip:''},
+      {type:'fail', label:'❌ 공시지가 대비 53배 폭리', easy:'국가 공시지가는 8,500원/㎡인데 450,000원/㎡에 팔렸습니다. 53배입니다. 이 땅의 실제 거래 가능 가격은 공시지가 수준이며, 투자 수익은 불가능합니다.', tip:''},
+    ],
+    safety:{
+      facs:[
+        {ico:'💡', name:'가로등', desc:'없음. 완전한 무감시 지역입니다.', status:'없음', sc:'bad'},
+        {ico:'🚗', name:'접근 도로', desc:'맹지로 차량 접근 불가.', status:'없음(맹지)', sc:'bad'},
+        {ico:'📹', name:'방범 CCTV', desc:'반경 1.2km 내 CCTV 0개소. 완전 무감시 지역입니다.', status:'0개소', sc:'bad'},
+        {ico:'🚒', name:'소방서까지 거리', desc:'세종소방서까지 약 12.5km. 산지 접근 불가로 화재 대응 불가.', status:'12.5km', sc:'warn'},
+        {ico:'🏥', name:'응급의료기관', desc:'세종충남대학교병원까지 약 15.8km.', status:'15.8km', sc:'warn'},
+      ],
+      crime:{강력범죄:'낮음 (100명당 0.5건)',재산범죄:'낮음 (100명당 1.8건)',교통사고:'낮음 (연 5건/km²)',야간치안:'매우 취약 (완전 무인지대)'},
+      disasters:[
+        {date:'2023.07', title:'집중호우 산사태 발생', desc:'인근 산지에서 산사태 발생. 토사 150㎥ 유출, 하천 범람 피해.', color:'#dc2626', sev:'대', sevColor:'#fecaca', sevTextColor:'#7f1d1d'},
+        {date:'2022.08', title:'낙뢰 산불 발생', desc:'낙뢰로 인한 산불 0.5ha 소실. 진화에 3일 소요.', color:'#ea580c', sev:'중', sevColor:'#fed7aa', sevTextColor:'#9a3412'},
+        {date:'2020.09', title:'태풍 산사태 주의보', desc:'태풍 하이선 영향으로 산사태 주의보 발령.', color:'#ca8a04', sev:'중', sevColor:'#fef08a', sevTextColor:'#78350f'},
+        {date:'2017.06', title:'급경사지 붕괴 사고', desc:'집중호우로 급경사지 일부 붕괴. 토사 유실.', color:'#dc2626', sev:'중', sevColor:'#fecaca', sevTextColor:'#7f1d1d'},
+      ],
+      riskScores:[
+        {name:'침수 위험', val:15, label:'낮음', color:'#16a34a', comment:'산지 특성상 침수 위험은 낮습니다.'},
+        {name:'산사태 위험', val:91, label:'2등급 (매우 높음)', color:'#dc2626', comment:'경사도 30° 이상의 급경사지로 산사태 위험이 매우 높습니다. 2023년 실제 발생.'},
+        {name:'급경사지 붕괴', val:95, label:'매우 위험', color:'#dc2626', comment:'편마암 지반으로 집중강우 시 붕괴 위험이 매우 높습니다.'},
+        {name:'산불 위험', val:68, label:'높음', color:'#ca8a04', comment:'건조기 낙뢰 산불 위험. 2022년 실제 산불 발생 이력 있습니다.'},
+      ]
+    },
+    price:{공시지가:8500, 주변시세:12000, 제시가격:450000, 적정가격:13000},
+    meters:[
+      {name:'개발 가능성', val:2, color:'#dc2626', comment:'건폐율·용적률 0%, 맹지, 군사보호구역 삼중 규제. 개발 가능성 사실상 0%입니다.'},
+      {name:'투자 위험도', val:99, color:'#dc2626', comment:'현재 경찰 수사 중인 필지입니다. 투자 즉시 중단이 필요합니다.'},
+      {name:'기획부동산 의심', val:99, color:'#dc2626', comment:'공유자 83명, 53배 폭리, 수사 중 필지. 명백한 기획부동산 사기입니다.'},
+      {name:'법적 분쟁 위험', val:95, color:'#dc2626', comment:'피해자 집단소송 진행 중으로 법적 분쟁 위험이 매우 높습니다.'},
+      {name:'재해 위험도', val:88, color:'#dc2626', comment:'산사태 2등급, 산불 발생 이력으로 재해 위험이 매우 높습니다.'},
+    ]
+  },
+  '경기도 용인시 처인구 남사면 봉명리 200번지': {
+    risk:'caution',
+    addr:'경기도 용인시 처인구 남사면 봉명리 200번지',
+    info:[
+      {k:'지목',v:'전 (밭)',flag:'yellow',tip:'전(밭)은 작물을 재배하는 농지입니다. 건물을 짓기 위해서는 농지전용허가가 필요합니다.'},
+      {k:'면적',v:'680㎡ (약 205평)',flag:'',tip:''},
+      {k:'용도지역',v:'계획관리지역',flag:'',tip:'계획관리지역은 조건을 충족하면 개발이 가능한 지역입니다.'},
+      {k:'건폐율',v:'40%',flag:'',tip:''},
+      {k:'용적률',v:'100%',flag:'',tip:''},
+      {k:'공시지가',v:'125,000원/㎡ (총 약 8,500만원)',flag:'',tip:''},
+      {k:'도로 접면',v:'4m 농로 접면',flag:'yellow',tip:'농로는 법적 도로가 아닙니다. 건축허가를 받으려면 법적 도로 여부를 반드시 확인해야 합니다.'},
+      {k:'개발 제한',v:'농업진흥구역 일부 해당',flag:'yellow',tip:''},
+      {k:'소유 구분',v:'사유지 (단독 소유)',flag:'',tip:''},
+    ],
+    buildings:[
+      {type:'cond', icon:'🏠', name:'단독주택', easy:'집을 지을 수 있지만, 먼저 "농지전용허가"를 받아야 합니다. 허가를 받지 않고 건축하면 건물을 허물어야 하고 벌금도 낼 수 있습니다. 허가 처리 기간은 보통 1~3개월입니다.', law:'농지법 제34조 — 농지전용허가 필요'},
+      {type:'cond', icon:'🛖', name:'농막 (20㎡ 이하)', easy:'밭에서 농사를 짓는다면 작은 농막(약 6평)을 설치할 수 있습니다. 단, 실거주는 불가합니다.', law:'농지법 시행령 제2조'},
+      {type:'cond', icon:'⛽', name:'태양광 발전', easy:'농업진흥구역이 아닌 부분은 태양광 설치가 가능합니다. 해당 구역 경계를 먼저 확인하세요.', law:''},
+      {type:'cond', icon:'🏪', name:'근린생활시설', easy:'농지전용허가 후 소규모 상가도 가능합니다. 단, 법적 도로 여부 확인이 먼저입니다.', law:''},
+      {type:'no', icon:'🏢', name:'공동주택 (4층 이상)', easy:'계획관리지역에서 공동주택은 4층을 초과할 수 없습니다.', law:''},
+      {type:'no', icon:'🏭', name:'중화학 공장', easy:'계획관리지역에는 중화학 공장이 입지할 수 없습니다.', law:''},
+    ],
+    fraudChecks:[
+      {type:'warn', label:'⚠️ 농지전용허가 — 반드시 선행되어야 함', easy:'현재 이 땅은 밭(농지)입니다. 농지에 건물을 지으려면 "농지전용허가"를 먼저 받아야 합니다. 허가 없이 짓다가 적발되면 건물을 원래 상태로 되돌려야 하고, 이행강제금도 납부해야 합니다.', tip:'💬 계약 전 용인시청 농업정책과에 직접 전화해 허가 가능성을 확인하세요.'},
+      {type:'warn', label:'⚠️ 4m 농로 — 법적 도로 여부 미확인', easy:'현재 접한 도로가 "농로"입니다. 농로는 법으로 인정된 도로가 아닐 수 있습니다. 건축허가를 받으려면 법정도로에 4m 이상 접해야 하는데, 농로로는 허가가 안 날 수 있습니다.', tip:'💬 용인시 건축과에 "이 주소 건축허가 가능 여부"를 직접 문의하세요.'},
+      {type:'pass', label:'✅ 단독 소유 — 기획부동산 아님', easy:'공유자가 1명입니다. 기획부동산 업체가 쪼개 팔거나 다단계로 판매하는 토지가 아닙니다.', tip:''},
+      {type:'pass', label:'✅ 계획관리지역 — 조건부 개발 가능', easy:'이 지역은 절차를 밟으면 개발이 가능합니다. 완전 개발불가 토지와는 다릅니다.', tip:''},
+    ],
+    safety:{
+      facs:[
+        {ico:'💡', name:'가로등', desc:'반경 100m 내 4개소 설치. 기본적인 야간 조명은 갖춰져 있습니다.', status:'4개소', sc:'good'},
+        {ico:'🚗', name:'접근 도로', desc:'4m 농로와 접면. 차량 진입은 가능하나 법정 도로 여부 확인 필요.', status:'농로 접면', sc:'warn'},
+        {ico:'📹', name:'방범 CCTV', desc:'반경 150m 내 3개소 설치되어 있습니다.', status:'3개소', sc:'good'},
+        {ico:'🚒', name:'소방서까지 거리', desc:'남사파출소까지 약 5.2km. 비교적 가까운 거리입니다.', status:'5.2km', sc:'good'},
+        {ico:'🏥', name:'응급의료기관', desc:'용인세브란스병원까지 약 7.3km입니다.', status:'7.3km', sc:'good'},
+        {ico:'👮', name:'경찰서', desc:'남사지구대까지 약 4.8km입니다.', status:'4.8km', sc:'good'},
+      ],
+      crime:{강력범죄:'낮음 (100명당 0.6건)',재산범죄:'낮음 (100명당 2.3건)',교통사고:'보통 (연 8건/km²)',야간치안:'보통 (가로등 일부 설치)'},
+      disasters:[
+        {date:'2022.08', title:'농경지 침수 피해', desc:'집중호우로 인근 농경지 일부 침수. 수심 약 20cm.', color:'#ca8a04', sev:'경', sevColor:'#fef08a', sevTextColor:'#78350f'},
+        {date:'2018.10', title:'태풍 콩레이 영향 침수', desc:'태풍 영향으로 농경지 일시 침수. 복구 완료.', color:'#ca8a04', sev:'경', sevColor:'#fef08a', sevTextColor:'#78350f'},
+      ],
+      riskScores:[
+        {name:'침수 위험', val:38, label:'보통', color:'#ca8a04', comment:'평지 농경지로 집중강우 시 일시 침수 가능성이 있습니다.'},
+        {name:'산사태 위험', val:8, label:'없음', color:'#16a34a', comment:'경사도가 낮아 산사태 위험이 없습니다.'},
+        {name:'급경사지 붕괴', val:5, label:'없음', color:'#16a34a', comment:'평지로 급경사지 위험이 없습니다.'},
+        {name:'산불 위험', val:12, label:'낮음', color:'#16a34a', comment:'농경지로 산불 위험이 낮습니다.'},
+      ]
+    },
+    price:{공시지가:125000, 주변시세:180000, 제시가격:210000, 적정가격:185000},
+    meters:[
+      {name:'개발 가능성', val:52, color:'#ca8a04', comment:'농지전용허가와 도로 조건 확인 후 개발 가능성이 있습니다.'},
+      {name:'투자 위험도', val:38, color:'#ca8a04', comment:'기획부동산 패턴은 해당 없으나 허가 리스크가 존재합니다.'},
+      {name:'기획부동산 의심', val:12, color:'#16a34a', comment:'단독 소유, 적정 가격대로 기획부동산 의심 지표가 낮습니다.'},
+      {name:'법적 분쟁 위험', val:28, color:'#ca8a04', comment:'도로 조건 미확인 시 건축허가 분쟁 가능성이 있습니다.'},
+      {name:'재해 위험도', val:32, color:'#ca8a04', comment:'침수 이력이 있으나 중대한 수준은 아닙니다.'},
+    ]
+  },
+  '서울특별시 마포구 합정동 350번지': {
+    risk:'safe',
+    addr:'서울특별시 마포구 합정동 350번지',
+    info:[
+      {k:'지목',v:'대 (건물을 지을 수 있는 땅)',flag:'',tip:'지목이 "대"인 땅은 건물을 짓기 위한 땅입니다. 별도 전용허가 없이 건축허가를 신청할 수 있습니다.'},
+      {k:'면적',v:'215㎡ (약 65평)',flag:'',tip:''},
+      {k:'용도지역',v:'제2종일반주거지역',flag:'',tip:'4층 이하의 다양한 건물을 지을 수 있는 주거 지역입니다.'},
+      {k:'건폐율',v:'60%',flag:'',tip:''},
+      {k:'용적률',v:'200%',flag:'',tip:''},
+      {k:'공시지가',v:'4,850,000원/㎡ (총 약 10.4억원)',flag:'',tip:''},
+      {k:'도로 접면',v:'8m 일반도로 접면',flag:'',tip:''},
+      {k:'개발 제한',v:'없음',flag:'',tip:''},
+      {k:'소유 구분',v:'사유지 (단독 소유)',flag:'',tip:''},
+    ],
+    buildings:[
+      {type:'ok', icon:'🏠', name:'단독주택', easy:'4층 이하 단독주택을 지을 수 있습니다. 건폐율 60% 이내에서 설계하면 됩니다.', law:''},
+      {type:'ok', icon:'🏘️', name:'다가구·다세대주택', easy:'여러 세대가 살 수 있는 다가구·다세대 주택 건축이 가능합니다.', law:''},
+      {type:'ok', icon:'🏪', name:'제1종 근린생활시설', easy:'동네 슈퍼, 음식점, 카페 등 생활편의시설을 지을 수 있습니다.', law:''},
+      {type:'ok', icon:'🏫', name:'교육연구시설', easy:'학원, 독서실, 교습소 등 교육 관련 시설이 가능합니다.', law:''},
+      {type:'cond', icon:'🏬', name:'제2종 근린생활시설', easy:'연면적 500㎡ 미만으로 제한됩니다. 일반 상가 규모 정도입니다.', law:''},
+      {type:'no', icon:'🏭', name:'공장·창고', easy:'주거지역이라 공장이나 대형 창고는 입지할 수 없습니다.', law:''},
+    ],
+    fraudChecks:[
+      {type:'pass', label:'✅ 8m 도로 접면 — 건축허가 요건 충족', easy:'폭 8m 일반도로에 접해 있습니다. 건축법이 요구하는 도로 조건(2m 이상)을 충분히 충족합니다. 소방차, 구급차 등 긴급 차량 진입도 문제없습니다.', tip:''},
+      {type:'pass', label:'✅ 제2종일반주거지역 — 다양한 건축 가능', easy:'이 용도지역에서는 건폐율 60%, 용적률 200% 범위 내에서 다양한 건물을 지을 수 있습니다.', tip:''},
+      {type:'pass', label:'✅ 단독 소유 — 거래 명확', easy:'소유자가 1명으로 권리관계가 명확합니다. 공유자 분쟁이나 지분 문제가 없습니다.', tip:''},
+      {type:'pass', label:'✅ 개발 제한 없음', easy:'그린벨트, 군사보호구역, 문화재보호구역 등 개발을 막는 특별 규제가 없습니다.', tip:''},
+    ],
+    safety:{
+      facs:[
+        {ico:'💡', name:'가로등', desc:'반경 250m 내 18개소. 충분한 야간 조명이 확보되어 있습니다.', status:'18개소', sc:'good'},
+        {ico:'🚗', name:'접근 도로', desc:'8m 포장 일반도로에 직접 접함. 차량 통행 원활합니다.', status:'8m 도로', sc:'good'},
+        {ico:'📹', name:'방범 CCTV', desc:'반경 250m 내 12개소. 촘촘한 방범망이 구축되어 있습니다.', status:'12개소', sc:'good'},
+        {ico:'🚒', name:'소방서까지 거리', desc:'마포소방서까지 약 1.2km. 신속한 출동이 가능합니다.', status:'1.2km', sc:'good'},
+        {ico:'🏥', name:'응급의료기관', desc:'홍익대병원까지 약 0.8km. 매우 가까운 위치입니다.', status:'0.8km', sc:'good'},
+        {ico:'👮', name:'경찰서', desc:'합정지구대까지 약 0.6km. 24시간 순찰 중입니다.', status:'0.6km', sc:'good'},
+      ],
+      crime:{강력범죄:'보통 (100명당 1.8건)',재산범죄:'보통 (100명당 4.2건)',교통사고:'높음 (연 28건/km²)',야간치안:'양호 (24시간 순찰·CCTV)'},
+      disasters:[
+        {date:'2011.07', title:'우면산 산사태 간접 영향', desc:'직접 피해 없음. 하천 수위 소폭 상승 기록. 일시적 침수 없음.', color:'#ca8a04', sev:'경', sevColor:'#fef08a', sevTextColor:'#78350f'},
+      ],
+      riskScores:[
+        {name:'침수 위험', val:22, label:'낮음', color:'#16a34a', comment:'한강 인근이지만 제방이 잘 정비되어 있어 침수 위험이 낮습니다.'},
+        {name:'산사태 위험', val:5, label:'없음', color:'#16a34a', comment:'도심 평지로 산사태 위험이 전혀 없습니다.'},
+        {name:'급경사지 붕괴', val:3, label:'없음', color:'#16a34a', comment:'경사도 2° 이하의 평지입니다.'},
+        {name:'산불 위험', val:2, label:'없음', color:'#16a34a', comment:'도심 지역으로 산불 위험이 없습니다.'},
+      ]
+    },
+    price:{공시지가:4850000, 주변시세:7200000, 제시가격:7500000, 적정가격:7300000},
+    meters:[
+      {name:'개발 가능성', val:90, color:'#16a34a', comment:'도로·용도지역·지목 모두 건축 요건을 충족합니다.'},
+      {name:'투자 위험도', val:15, color:'#16a34a', comment:'기획부동산 관련 위험 지표가 없습니다.'},
+      {name:'기획부동산 의심', val:3, color:'#16a34a', comment:'단독 소유, 적정 가격, 법적 도로 접면으로 의심 지표 없음.'},
+      {name:'법적 분쟁 위험', val:8, color:'#16a34a', comment:'권리관계가 명확하여 분쟁 가능성이 낮습니다.'},
+      {name:'재해 위험도', val:18, color:'#16a34a', comment:'도심 지역으로 자연재해 위험이 매우 낮습니다.'},
+    ]
+  }
+};
+
+function setAddr(a){ document.getElementById('addr').value = a; }
+document.getElementById('addr').addEventListener('keydown', e => { if(e.key==='Enter') run(); });
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+async function run(){
+  const addr = document.getElementById('addr').value.trim();
+  if(!addr){ alert('주소를 입력해주세요.'); return; }
+  document.getElementById('go').disabled = true;
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('result').style.display = 'none';
+  document.getElementById('result').innerHTML = '';
+
+  const sids = ['s1','s2','s3','s4','s5'];
+  for(let i=0;i<sids.length;i++){
+    document.getElementById(sids[i]).className = 'step on';
+    await sleep(i===4?2800:1000);
+    document.getElementById(sids[i]).className = 'step ok';
+    document.getElementById(sids[i]).querySelector('.snum').textContent = '✓';
+  }
+  await sleep(400);
+  document.getElementById('loading').style.display = 'none';
+
+  const d = DATA[addr] || genDefault(addr);
+  renderResult(addr, d);
+}
+
+function genDefault(addr){
+  return {
+    risk:'caution', addr,
+    info:[
+      {k:'지목',v:'임야',flag:'yellow',tip:'임야는 산지로 건물을 짓기 위해서는 별도 허가가 필요합니다.'},
+      {k:'면적',v:'950㎡ (약 287평)',flag:'',tip:''},
+      {k:'용도지역',v:'보전관리지역',flag:'yellow',tip:''},
+      {k:'공시지가',v:'45,000원/㎡',flag:'',tip:''},
+      {k:'도로 접면',v:'불분명 (확인 필요)',flag:'yellow',tip:''},
+      {k:'개발 제한',v:'일부 행위제한',flag:'yellow',tip:''},
+      {k:'소유 구분',v:'사유지 (공유자 12명)',flag:'yellow',tip:''},
+    ],
+    buildings:[
+      {type:'cond',icon:'🏠',name:'단독주택',easy:'허가 가능 여부를 반드시 시청에 확인해야 합니다.',law:''},
+      {type:'no',icon:'🏢',name:'공동주택',easy:'보전관리지역에서는 공동주택 건축이 제한됩니다.',law:''},
+    ],
+    fraudChecks:[
+      {type:'warn',label:'⚠️ 도로 접면 불분명',easy:'법적 도로가 맞는지 시청에서 직접 확인해야 합니다.',tip:''},
+      {type:'warn',label:'⚠️ 공유자 12명',easy:'다수 공유로 향후 분쟁 가능성이 있습니다.',tip:''},
+    ],
+    safety:{
+      facs:[
+        {ico:'💡',name:'가로등',desc:'일부 있음.',status:'확인필요',sc:'warn'},
+        {ico:'🚗',name:'접근 도로',desc:'현황도로 존재하나 법적 도로 여부 미확인.',status:'미확인',sc:'warn'},
+      ],
+      crime:{강력범죄:'낮음',재산범죄:'낮음',교통사고:'낮음',야간치안:'취약'},
+      disasters:[
+        {date:'2022.08',title:'집중호우 주의',desc:'인근 지역 토사 유출 발생.',color:'#ca8a04',sev:'경',sevColor:'#fef08a',sevTextColor:'#78350f'},
+      ],
+      riskScores:[
+        {name:'침수 위험',val:35,label:'보통',color:'#ca8a04',comment:''},
+        {name:'산사태 위험',val:45,label:'주의',color:'#ca8a04',comment:''},
+        {name:'급경사지 붕괴',val:40,label:'주의',color:'#ca8a04',comment:''},
+        {name:'산불 위험',val:30,label:'보통',color:'#ca8a04',comment:''},
+      ]
+    },
+    price:{공시지가:45000,주변시세:60000,제시가격:90000,적정가격:62000},
+    meters:[
+      {name:'개발 가능성',val:35,color:'#ca8a04',comment:''},
+      {name:'투자 위험도',val:55,color:'#ca8a04',comment:''},
+      {name:'기획부동산 의심',val:40,color:'#ca8a04',comment:''},
+      {name:'법적 분쟁 위험',val:45,color:'#ca8a04',comment:''},
+      {name:'재해 위험도',val:38,color:'#ca8a04',comment:''},
+    ]
+  };
+}
+
+function renderResult(addr, d){
+  const RM = {
+    danger:{label:'위험 — 기획부동산 의심',icon:'🚨',cls:'danger',desc:'이 토지에서 기획부동산 사기의 전형적 패턴이 다수 발견되었습니다. 계약서에 서명하지 마시고, 이미 계약금을 냈다면 즉시 취소를 요청하세요.',tags:['개발 불가','맹지','기획부동산 의심']},
+    caution:{label:'주의 — 확인 후 결정',icon:'⚠️',cls:'caution',desc:'일부 위험 요소가 발견되었습니다. 계약 전에 시청 담당 부서에 직접 확인하거나 전문가 상담을 받은 후 결정하세요.',tags:['조건부 개발','허가 필요','추가 확인']},
+    safe:{label:'안전 — 주요 위험 없음',icon:'✅',cls:'safe',desc:'주요 위험 요소가 발견되지 않았습니다. 다만 부동산 거래 시에는 항상 전문가 검토를 받으시기 바랍니다.',tags:['개발 가능','도로 접면','단독 소유']}
+  };
+  const r = RM[d.risk];
+  const maxP = Math.max(d.price.공시지가,d.price.주변시세,d.price.제시가격,d.price.적정가격);
+  const el = document.getElementById('result');
+  el.style.display = 'block';
+
+  el.innerHTML = `
+<!-- 위험도 배너 -->
+<div class="risk-banner ${r.cls}">
+  <div class="rb-top">
+    <div class="rb-icon">${r.icon}</div>
+    <div><div class="rb-label">${r.icon} 종합 위험도: ${r.label}</div></div>
+  </div>
+  <div class="rb-desc">${r.desc}</div>
+  <div class="rb-tags">${r.tags.map(t=>`<span class="rbtag">${t}</span>`).join('')}</div>
+  <div class="rb-addr">📍 ${addr}</div>
+</div>
+
+<!-- 1. 토지 기본 정보 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#eff6ff">📋</div>
+    <div><div class="sec-title">이 땅은 어떤 땅인가요?</div><div class="sec-sub">공공 데이터 기준 토지 현황 정보</div></div>
+  </div>
+  <div class="info-grid">${d.info.map(i=>`
+    <div class="info-row">
+      <div class="info-key">${i.k}</div>
+      <div class="info-val">${fmtV(i.k,i.v,i.flag)}</div>
+    </div>
+    ${i.tip?`<div style="grid-column:1/-1"><div class="term-box">💡 <b>${i.k}이란?</b> ${i.tip}</div></div>`:''}
+  `).join('')}</div>
+</div>
+
+<!-- 2. 건축 가능 여부 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#f0fdf4">🏗️</div>
+    <div><div class="sec-title">이 땅에 무엇을 지을 수 있나요?</div><div class="sec-sub">용도지역·건폐율·도로 접면 기준 AI 판정</div></div>
+  </div>
+  <div class="build-intro">아래는 이 토지에 짓거나 설치할 수 있는 건축물과 시설을 분석한 결과입니다.<br>실제 건축허가 여부는 해당 시·군·구 건축과에서 반드시 확인하세요.</div>
+  <div class="build-legend">
+    <div class="leg"><div class="leg-dot" style="background:#16a34a"></div>건축 가능</div>
+    <div class="leg"><div class="leg-dot" style="background:#ca8a04"></div>조건 충족 시 가능 (허가 필요)</div>
+    <div class="leg"><div class="leg-dot" style="background:#dc2626"></div>건축 불가</div>
+  </div>
+  <div class="build-list">${d.buildings.map(b=>`
+    <div class="build-item ${b.type}">
+      <div class="build-dot"></div>
+      <div style="flex:1">
+        <div class="build-name">${b.icon} ${b.name}</div>
+        <div class="build-easy">${b.easy}</div>
+        ${b.law?`<div class="build-law">📌 ${b.law}</div>`:''}
+      </div>
+    </div>
+  `).join('')}</div>
+</div>
+
+<!-- 3. 사기 위험 분석 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#fef2f2">🚩</div>
+    <div><div class="sec-title">기획부동산 사기 위험 분석</div><div class="sec-sub">5대 핵심 위험 패턴 자동 감지</div></div>
+  </div>
+  <div class="check-intro">기획부동산 업체들이 자주 쓰는 사기 수법과 이 땅의 상황을 비교 분석한 결과입니다. 아래 항목을 하나씩 확인해보세요.</div>
+  <div class="checks">${d.fraudChecks.map(c=>`
+    <div class="check ${c.type}">
+      <div class="check-top"><span class="check-label">${c.label}</span></div>
+      <div class="check-easy">${c.easy}</div>
+      ${c.tip?`<div class="check-tip">${c.tip}</div>`:''}
+    </div>
+  `).join('')}</div>
+</div>
+
+<!-- 4. 주변 안전 시설 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#eff6ff">🛡️</div>
+    <div><div class="sec-title">주변 안전 시설 현황</div><div class="sec-sub">반경 500m~3km 내 안전 인프라</div></div>
+  </div>
+  <div class="fac-list">${d.safety.facs.map(f=>`
+    <div class="fac">
+      <div class="fac-ico">${f.ico}</div>
+      <div class="fac-body"><div class="fac-name">${f.name}</div><div class="fac-desc">${f.desc}</div></div>
+      <div class="fac-status ${f.sc}">${f.status}</div>
+    </div>
+  `).join('')}</div>
+</div>
+
+<!-- 5. 범죄 안전 정보 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#fef2f2">🚨</div>
+    <div><div class="sec-title">이 지역의 범죄 안전 수준</div><div class="sec-sub">경찰청 범죄통계 API 기반</div></div>
+  </div>
+  <div class="crime-grid">${Object.entries(d.safety.crime).map(([k,v])=>`
+    <div class="crime-card"><div class="crime-cat">${k}</div><div class="crime-val">${v}</div></div>
+  `).join('')}</div>
+</div>
+
+<!-- 6. 재난·재해 위험도 및 이력 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#fefce8">⛈️</div>
+    <div><div class="sec-title">재난·재해 위험도와 발생 이력</div><div class="sec-sub">국민재난안전포털 API 기반</div></div>
+  </div>
+  <div style="margin-bottom:20px">
+    <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:12px">▸ 위험도 분석</div>
+    <div class="meters" id="meters-risk"></div>
+  </div>
+  <div>
+    <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:12px">▸ 최근 10년 재난·재해 발생 이력</div>
+    ${d.safety.disasters.length>0
+      ? `<div class="disaster-list">${d.safety.disasters.map(dis=>`
+          <div class="disaster-item">
+            <div class="dis-line"><div class="dis-dot" style="background:${dis.color}"></div><div class="dis-tail"></div></div>
+            <div class="dis-date">${dis.date}</div>
+            <div class="dis-body">
+              <div class="dis-title">${dis.title} <span class="sev" style="background:${dis.sevColor};color:${dis.sevTextColor}">${dis.sev}급</span></div>
+              <div class="dis-desc">${dis.desc}</div>
+            </div>
+          </div>
+        `).join('')}</div>`
+      : '<div style="padding:16px;text-align:center;color:var(--muted);font-size:13px">최근 10년간 재난·재해 발생 이력이 없습니다</div>'
+    }
+  </div>
+</div>
+
+<!-- 7. 가격 적정성 분석 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#f0fdf4">💰</div>
+    <div><div class="sec-title">이 땅, 제 가격에 파나요?</div><div class="sec-sub">공시지가 대비 제시가격 적정성 분석 (단위: 원/㎡)</div></div>
+  </div>
+  <div class="price-summary">
+    <div class="price-card"><div class="price-val" style="color:var(--blue)">${d.price.공시지가.toLocaleString()}</div><div class="price-label">국가 공시지가<br>(공식 기준가)</div></div>
+    <div class="price-card"><div class="price-val">${d.price.주변시세.toLocaleString()}</div><div class="price-label">주변 실거래<br>평균 시세</div></div>
+    <div class="price-card"><div class="price-val" style="color:${d.price.제시가격/d.price.공시지가>3?'var(--red)':'var(--green)'}">${d.price.제시가격.toLocaleString()}</div><div class="price-label">판매자 제시가<br>(최근 거래가)</div></div>
+    <div class="price-card"><div class="price-val" style="color:var(--green)">${d.price.적정가격.toLocaleString()}</div><div class="price-label">AI 산정<br>적정가격</div></div>
+  </div>
+  <div class="price-bars" id="pbars"></div>
+  <div class="price-verdict ${d.price.제시가격/d.price.공시지가>3?'bad':'ok'}">
+    ${d.price.제시가격/d.price.공시지가>3
+      ? `⚠️ 제시가격이 공시지가의 <strong>${(d.price.제시가격/d.price.공시지가).toFixed(1)}배</strong>입니다. 기획부동산의 전형적인 폭리 패턴(3배 이상)에 해당합니다. 실제 이 땅의 적정 가치는 ${d.price.적정가격.toLocaleString()}원/㎡ 수준입니다.`
+      : `✅ 제시가격이 공시지가의 <strong>${(d.price.제시가격/d.price.공시지가).toFixed(1)}배</strong>로 적정 범위 내입니다. 주변 시세와도 큰 차이가 없습니다.`
+    }
+  </div>
+</div>
+
+<!-- 8. 종합 위험 지표 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#f5f3ff">📊</div>
+    <div><div class="sec-title">AI 종합 위험 지표</div><div class="sec-sub">항목별 위험도 종합 산정</div></div>
+  </div>
+  <div class="meters" id="meters-total"></div>
+</div>
+
+<!-- 9. AI 종합 분석 -->
+<div class="section">
+  <div class="sec-head">
+    <div class="sec-icon" style="background:#eff6ff">🤖</div>
+    <div><div class="sec-title">AI 종합 분석 의견</div><div class="sec-sub">Claude AI가 일반인 언어로 종합 해석</div></div>
+  </div>
+  <div class="ai-box" id="ai-out">분석 중...</div>
+  <div class="ai-notice">ℹ️ 위 AI 분석은 공공 데이터를 기반으로 자동 생성된 참고 의견입니다. 실제 법적 판단은 전문가에게 확인하세요.</div>
+</div>
+
+${d.risk==='danger'?`
+<div class="alert-box danger">
+  <div class="alert-title">🚨 즉시 조치가 필요합니다</div>
+  <div class="alert-desc">이 토지는 기획부동산 사기의 전형적 패턴이 여러 항목에서 감지되었습니다.<br>
+  • 계약서에 절대 서명하지 마세요.<br>
+  • 이미 계약금을 지불했다면 즉시 계약 해지 의사를 서면으로 통보하세요.<br>
+  • 경찰청 부동산범죄수사대 또는 국민신문고에 신고하실 수 있습니다.</div>
+  <div class="alert-actions">
+    <button class="alert-btn red">🚨 경찰 신고 (☎182)</button>
+    <button class="alert-btn outline">📞 LX 토지 전문가 무료 상담</button>
+  </div>
+</div>`:''}
+
+<div class="actions">
+  <button class="btn">📞 LX 토지 전문가 무료 상담</button>
+  <button class="btn">📄 분석 결과 저장</button>
+  <button class="btn primary" onclick="resetResult()">🔍 다른 토지 분석</button>
+</div>
+<div class="disclaimer">⚠️ 본 서비스는 공공 데이터 기반의 참고 정보이며 법적 효력이 없습니다. 실제 토지 거래 시 반드시 등기부등본·토지이음 직접 확인, 공인중개사·법무사 전문가 상담을 받으시기 바랍니다.</div>
+`;
+
+  // 미터 렌더
+  const mt = document.getElementById('meters-total');
+  d.meters.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'meter';
+    div.innerHTML = `<div class="meter-top"><span class="meter-name">${m.name}</span><span style="color:${m.color};font-weight:600">${m.val}%</span></div><div class="meter-bar"><div class="meter-fill" style="width:0%;background:${m.color}" data-v="${m.val}"></div></div>${m.comment?`<div class="meter-comment">${m.comment}</div>`:''}`;
+    mt.appendChild(div);
+  });
+
+  const mr = document.getElementById('meters-risk');
+  d.safety.riskScores.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'meter';
+    div.innerHTML = `<div class="meter-top"><span class="meter-name">${m.name}</span><span style="color:${m.color};font-weight:600">${m.label}</span></div><div class="meter-bar"><div class="meter-fill" style="width:0%;background:${m.color}" data-v="${m.val}"></div></div>${m.comment?`<div class="meter-comment">${m.comment}</div>`:''}`;
+    mr.appendChild(div);
+  });
+
+  setTimeout(() => {
+    document.querySelectorAll('.meter-fill').forEach(el => { el.style.width = el.dataset.v + '%'; });
+  }, 100);
+
+  // 가격 바
+  const pb = document.getElementById('pbars');
+  [['공시지가 (기준)', d.price.공시지가, '#2563eb'], ['주변 실거래 시세', d.price.주변시세, '#6b7280'], ['판매자 제시가격', d.price.제시가격, d.price.제시가격/d.price.공시지가>3?'#dc2626':'#16a34a'], ['AI 산정 적정가격', d.price.적정가격, '#16a34a']].forEach(([lb, v, c]) => {
+    const pct = Math.min(Math.round(v/maxP*100),100);
+    const div = document.createElement('div');
+    div.className = 'pb';
+    div.innerHTML = `<div class="pb-label"><span>${lb}</span><span style="font-weight:500;color:var(--text)">${v.toLocaleString()}원/㎡</span></div><div class="pb-bg"><div class="pb-fill" style="width:0%;background:${c}" data-v="${pct}">${v.toLocaleString()}원</div></div>`;
+    pb.appendChild(div);
+  });
+  setTimeout(() => {
+    document.querySelectorAll('.pb-fill').forEach(el => { el.style.width = el.dataset.v + '%'; });
+  }, 150);
+
+  runAI(addr, d);
+  document.getElementById('go').disabled = false;
+}
+
+function fmtV(k, v, flag){
+  const map = {red:`<span style="color:var(--red);font-weight:600">${v} <span class="badge-red">주의</span></span>`, yellow:`<span style="color:var(--yellow)">${v} <span class="badge-yellow">확인</span></span>`, '':`${v}`};
+  return map[flag] || v;
+}
+
+function resetResult(){
+  document.getElementById('addr').value = '';
+  document.getElementById('result').style.display = 'none';
+}
+
+async function runAI(addr, d){
+  const el = document.getElementById('ai-out');
+  el.innerHTML = '';
+  const pm = {
+    danger: `토지 주소 "${addr}"에 대해 일반 시민이 이해할 수 있는 쉬운 말로 종합 분석 의견을 써줘. 지목:${d.info[0]?.v}, 용도지역:${d.info[2]?.v}, 도로접면:${d.info.find(i=>i.k==='도로 접면')?.v}, 공유자:${d.info.find(i=>i.k==='소유 구분')?.v}. 이 땅이 왜 위험한지, 기획부동산 사기 수법과 어떻게 일치하는지, 어떻게 대처해야 하는지를 5~6문장으로 쉽고 친근하게 설명해줘. 전문용어를 쓰면 반드시 쉬운 말로 풀어서 설명하고, 마지막에 경찰 신고(☎182) 권고를 포함해줘.`,
+    caution: `토지 주소 "${addr}"에 대해 일반 시민이 이해할 수 있는 쉬운 말로 주의사항을 써줘. 지목:${d.info[0]?.v}, 용도지역:${d.info[2]?.v}, 도로접면:${d.info.find(i=>i.k==='도로 접면')?.v}. 무엇을 확인해야 하는지, 어디에 문의하면 되는지를 4~5문장으로 쉽게 설명해줘.`,
+    safe: `토지 주소 "${addr}"에 대해 일반 시민이 이해할 수 있는 쉬운 말로 안전 분석 의견을 써줘. 지목:${d.info[0]?.v}, 용도지역:${d.info[2]?.v}, 도로접면:${d.info.find(i=>i.k==='도로 접면')?.v}. 왜 상대적으로 안전한지 3~4문장으로 설명하고, 그래도 계약 전 전문가 확인을 권고해줘.`
+  };
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({model:'claude-sonnet-4-6', max_tokens:1000, messages:[{role:'user',content:pm[d.risk]}]})
+    });
+    const data = await res.json();
+    await type(el, data.content?.[0]?.text || fallback(d));
+  } catch(e) {
+    await type(el, fallback(d));
+  }
+}
+
+function fallback(d){
+  const m = {
+    danger: `이 토지는 도로와 연결되지 않은 "맹지"입니다. 우리나라 건축법에서는 도로에 접하지 않은 땅에는 어떤 건물도 지을 수 없습니다. 집은커녕 창고 하나도 지을 수 없는 땅을 마치 개발 가능한 것처럼 팔고 있는 상황입니다.\n\n특히 공유자가 수십 명에 달한다는 것은 기획부동산 업체가 이 땅을 여러 사람에게 쪼개 판매했다는 강력한 신호입니다. 이런 방식으로 구입하면 나중에 땅을 팔고 싶어도 수십 명의 동의를 받아야 해서 사실상 거래 자체가 불가능해집니다.\n\n"나중에 도로가 생긴다", "개발 허가가 날 것이다"라는 말은 어떠한 법적 근거도 없는 거짓 약속입니다. 이런 말에 속아 계약하면 투자금 전부를 잃을 수 있습니다.\n\n계약서에 절대 서명하지 마시고, 이미 계약금을 냈다면 즉시 계약 취소를 서면으로 요청하세요. 경찰청 부동산범죄수사대(☎182)에 신고하시면 도움을 받으실 수 있습니다.`,
+    caution: `이 토지는 절차를 따르면 개발이 가능하지만, 지금 당장 건물을 지을 수는 없는 상태입니다.\n\n현재 지목이 농지(전·답)이기 때문에, 건물을 짓기 전에 반드시 "농지전용허가"를 받아야 합니다. 이 허가를 받지 않고 건축하다 적발되면 지은 건물을 모두 허물어야 하고, 벌금도 내야 합니다.\n\n접한 도로가 법적으로 인정된 도로인지도 꼭 확인해야 합니다. 눈에 보이는 길이 있어도 법적 도로가 아니라면 건축허가가 나오지 않습니다.\n\n계약 전에 해당 시·군·구청 건축과와 농업정책과에 직접 전화해서 "이 주소에 건물을 지을 수 있냐"고 확인하는 것이 가장 안전합니다. LX 토지 전문가 무료 상담도 활용해보세요.`,
+    safe: `이 토지는 도로에 제대로 접해 있고, 건물을 지을 수 있는 용도지역에 있으며, 소유자도 한 명으로 명확합니다. 기획부동산 사기에서 주로 나타나는 위험 신호들이 발견되지 않았습니다.\n\n다만 부동산 거래에서는 아무리 안전해 보여도 반드시 확인해야 할 것들이 있습니다. 등기부등본에서 근저당권이나 가압류는 없는지, 도시계획 사항에 변동은 없는지, 실제 건축 가능 여부를 담당 시청에 확인해보세요.\n\n계약 전에 공인중개사를 통해 최종 점검을 받고, 계약서 내용을 법무사에게 검토받는 것을 권장합니다.`
+  };
+  return m[d.risk] || m.caution;
+}
+
+async function type(el, text){
+  el.innerHTML = '';
+  const cur = document.createElement('span');
+  cur.className = 'ai-cursor';
+  el.appendChild(cur);
+  for(let i=0;i<text.length;i++){
+    cur.insertAdjacentText('beforebegin', text[i]);
+    await sleep(14);
+  }
+  cur.remove();
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+</script>
+</body>
+</html>
